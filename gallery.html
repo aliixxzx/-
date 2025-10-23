@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="bg">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Уеб галерия „Изкуство с код“</title>
+  <style>
+    body {
+      background: linear-gradient(180deg, #f3ced5);
+      color: #000;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      margin-top: 20px;
+    }
+
+    .gallery {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .canvas-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    canvas {
+      width: 300px;
+      height: 220px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: #000;
+      cursor: crosshair;
+    }
+
+    #drawCanvas {
+      width: 600px;
+      height: 400px;
+      background: #fff;
+      border-radius: 10px;
+      cursor: crosshair;
+    }
+
+    button {
+      margin: 4px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #963d5a;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #412f25;
+    }
+
+    .controls {
+      margin-top: 20px;
+    }
+
+    .slider-box {
+      margin-top: 10px;
+    }
+
+    input[type="range"] {
+      width: 200px;
+    }
+
+    label {
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Уеб галерия „Изкуство с код“</h1>
+  <p>Интерактивна галерия с графики</p>
+
+  <div class="gallery">
+    <!-- Canvas 1 -->
+    <div class="canvas-box">
+      <canvas id="canvas1"></canvas>
+      <button onclick="generateLissajous()">🔄 Обнови</button>
+      <button onclick="downloadCanvas('canvas1')">💾 Запази</button>
+      <label>Фон: <input type="color" onchange="changeBg(1,this.value)"></label>
+      <div class="slider-box">
+        <input type="range" min="1" max="10" value="2" id="speedControl">
+        <label>Скорост</label>
+      </div>
+    </div>
+
+    <!-- Canvas 2 -->
+    <div class="canvas-box">
+      <canvas id="canvas2"></canvas>
+      <button onclick="generateBlobs()">🔄 Обнови</button>
+      <button onclick="downloadCanvas('canvas2')">💾 Запази</button>
+      <label>Фон: <input type="color" onchange="changeBg(2,this.value)"></label>
+      <div class="slider-box">
+        <input type="range" min="1" max="20" value="8" id="blobsCount">
+        <label>Брой точки</label>
+      </div>
+    </div>
+
+    <!-- Canvas 3 -->
+    <div class="canvas-box">
+      <canvas id="canvas3"></canvas>
+      <button onclick="generateLines()">🔄 Обнови</button>
+      <button onclick="downloadCanvas('canvas3')">💾 Запази</button>
+      <label>Фон: <input type="color" onchange="changeBg(3,this.value)"></label>
+      <div class="slider-box">
+        <input type="range" min="1" max="100" value="30" id="linesCount">
+        <label>Брой линии</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button onclick="randomizeAndUpdate()">✨ Randomize</button>
+  </div>
+
+  <h2>🎨 Платно за рисуване</h2>
+
+  <div class="canvas-box">
+    <canvas id="drawCanvas" width="600" height="400"></canvas><br>
+
+    <button onclick="clearDrawing()">🧽 Изчисти</button>
+    <button onclick="saveDrawing()">💾 Запази</button>
+    <button id="eraserBtn" onclick="toggleEraser()">🩹 Гума</button>
+
+    <div class="slider-box">
+      <label>🎨 Цвят на четката:
+        <input type="color" id="brushColor" value="#000000">
+      </label>
+      <br>
+      <label>🖌️ Размер на четката:
+        <input type="range" id="brushSize" min="1" max="50" value="5">
+      </label>
+      <br>
+      <label>🌈 Фон:
+        <input type="color" id="bgColor" value="#ffffff" onchange="changeDrawBg(this.value)">
+      </label>
+    </div>
+  </div>
+
+  <script>
+    // 🎨 Случаен цвят
+    function randomColor() {
+      return `hsl(${Math.floor(Math.random() * 360)},80%,60%)`;
+    }
+
+    // 🌈 Фон за трите canvas-а
+    function changeBg(canvasNum, color) {
+      const c = document.getElementById(`canvas${canvasNum}`);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, c.width, c.height);
+      c.dataset.bg = color;
+      if (canvasNum === 1) generateLissajous();
+      if (canvasNum === 2) generateBlobs();
+      if (canvasNum === 3) generateLines();
+    }
+
+    // 🌀 Lissajous фигура
+    let angle = 0;
+    let lissajousCtx;
+    let direction = parseFloat(localStorage.getItem('direction')) || 1;
+    direction *= -1;
+    localStorage.setItem('direction', direction);
+
+    function drawLissajous(ctx, w, h) {
+      const bg = document.getElementById("canvas1").dataset.bg || "#000";
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      const A = w / 3, B = h / 3;
+      const a = 3, b = 2;
+      ctx.strokeStyle = randomColor();
+      ctx.beginPath();
+      for (let t = 0; t < Math.PI * 2; t += 0.01) {
+        const x = w / 2 + A * Math.sin(a * t + angle);
+        const y = h / 2 + B * Math.sin(b * t);
+        if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function animateLissajous() {
+      drawLissajous(lissajousCtx, 300, 220);
+      const speed = parseFloat(document.getElementById("speedControl").value);
+      angle += direction * speed / 50;
+      requestAnimationFrame(animateLissajous);
+    }
+
+    function generateLissajous() {
+      drawLissajous(lissajousCtx, 300, 220);
+    }
+
+    // 💧 Облачета
+    function drawBlobs(ctx, w, h, count) {
+      const bg = document.getElementById("canvas2").dataset.bg || "#000";
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < count; i++) {
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        const r = 20 + Math.random() * 80;
+        const grad = ctx.createRadialGradient(x, y, 10, x, y, r);
+        grad.addColorStop(0, randomColor());
+        grad.addColorStop(1, "transparent");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    function generateBlobs() {
+      const count = document.getElementById("blobsCount").value;
+      drawBlobs(document.getElementById("canvas2").getContext("2d"), 300, 220, count);
+    }
+
+    // 📈 Линии
+    function drawLines(ctx, w, h, count) {
+      const bg = document.getElementById("canvas3").dataset.bg || "#000";
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < count; i++) {
+        ctx.strokeStyle = randomColor();
+        ctx.beginPath();
+        ctx.moveTo(0, Math.random() * h);
+        ctx.lineTo(w, Math.random() * h);
+        ctx.stroke();
+      }
+    }
+    function generateLines() {
+      const count = document.getElementById("linesCount").value;
+      drawLines(document.getElementById("canvas3").getContext("2d"), 300, 220, count);
+    }
+
+    // ✍️ Платно за рисуване (Canvas 4)
+    let eraserMode = false;
+
+    function setupDrawing() {
+      const canvas = document.getElementById('drawCanvas');
+      const ctx = canvas.getContext('2d');
+      const brushColor = document.getElementById('brushColor');
+      const brushSize = document.getElementById('brushSize');
+      let drawing = false;
+
+      // Начален фон
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      canvas.addEventListener('mousedown', e => {
+        drawing = true;
+        draw(e);
+      });
+
+      canvas.addEventListener('mousemove', e => {
+        if (drawing) draw(e);
+      });
+
+      canvas.addEventListener('mouseup', () => drawing = false);
+      canvas.addEventListener('mouseleave', () => drawing = false);
+
+      function draw(e) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        ctx.fillStyle = eraserMode ? document.getElementById('bgColor').value : brushColor.value;
+        const size = brushSize.value;
+        ctx.beginPath();
+        ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function toggleEraser() {
+      eraserMode = !eraserMode;
+      const btn = document.getElementById('eraserBtn');
+      btn.style.background = eraserMode ? '#d66b6b' : '#963d5a';
+      btn.textContent = eraserMode ? '✏️ Рисувай' : '🩹 Гума';
+    }
+
+    function clearDrawing() {
+      const canvas = document.getElementById('drawCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = document.getElementById('bgColor').value || '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function changeDrawBg(color) {
+      const canvas = document.getElementById('drawCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function saveDrawing() {
+      const canvas = document.getElementById('drawCanvas');
+      const link = document.createElement('a');
+      link.download = 'drawing.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // 💾 Запазване на останалите
+    function downloadCanvas(id) {
+      const canvas = document.getElementById(id);
+      const link = document.createElement('a');
+      link.download = id + '.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // ✨ Обновяване на всички
+    function generateAll() {
+      generateLissajous();
+      generateBlobs();
+      generateLines();
+    }
+
+    // 🎲 Комбиниран бутон
+    function randomizeAndUpdate() {
+      document.getElementById("speedControl").value = Math.floor(Math.random() * 10) + 1;
+      document.getElementById("blobsCount").value = Math.floor(Math.random() * 20) + 1;
+      document.getElementById("linesCount").value = Math.floor(Math.random() * 100) + 1;
+      generateAll();
+    }
+
+    // 🚀 Старт
+    window.onload = () => {
+      lissajousCtx = document.getElementById("canvas1").getContext("2d");
+      generateAll();
+      animateLissajous();
+      setupDrawing();
+    }
+  </script>
+
+</body>
+
+</html>
